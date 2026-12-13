@@ -82,9 +82,9 @@ describe("distribution surface", () => {
 
     expect(mise).toContain(":driver-fabric-official:jar");
     expect(mise).toContain("build/driver-lanes/latest-official");
-    expect(mise).toContain("mods/fabric-26.2/craftless-driver-fabric-official.jar");
-    expect(mise).toContain('\\"minecraftVersion\\": \\"26.2\\"');
-    expect(mise).toContain('\\"fabricApiVersion\\": \\"0.153.0+26.2\\"');
+    expect(mise).toContain("mods/fabric-26.4/craftless-driver-fabric-official.jar");
+    expect(mise).toContain('\\"minecraftVersion\\": \\"26.4\\"');
+    expect(mise).toContain('\\"fabricApiVersion\\": \\"0.169.3+26.4\\"');
     expect(mise).toContain('\\"javaMajorVersion\\": 25');
     expect(mise).toContain("java@temurin-25.0.3+9.0.LTS");
   });
@@ -577,7 +577,7 @@ describe("distribution surface", () => {
     expect(readme).toContain("Release Please opens or updates the release PR");
     expect(readme).not.toContain("setup-craftless@v0.1.0");
     expect(readme).toContain("Minecraft artifacts are downloaded into the workspace at runtime");
-    expect(readme).toContain("Latest/current `26.2`, current `1.21.6`, and representative older `1.20.6`");
+    expect(readme).toContain("Latest/current `26.4`, current `1.21.6`, and representative older `1.20.6`");
     expect(readme).not.toContain("gameplay actions still empty");
     expect(readme).not.toContain("final completion still requires a refreshed run after latest/current compatibility work");
     expect(readme.toLowerCase()).not.toContain("homebrew");
