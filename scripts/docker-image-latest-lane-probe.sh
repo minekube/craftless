@@ -163,7 +163,10 @@ process.stdout.write(String(JSON.parse(await fs.readFile(process.env.SERVER_META
 ')"
 
 printf 'eula=true\n' > "$SERVER_DIR/eula.txt"
-printf 'online-mode=false\nlevel-type=minecraft\\:flat\nspawn-protection=0\nmax-players=4\nview-distance=6\nsync-chunk-writes=false\n' \
+# Minecraft 26.x defaults white-list to true, which kicks the probe's offline
+# player at login ("You are not white-listed on this server!") and looks exactly
+# like a client that never reached play state. Older lanes defaulted to false.
+printf 'online-mode=false\nwhite-list=false\nlevel-type=minecraft\\:flat\nspawn-protection=0\nmax-players=4\nview-distance=6\nsync-chunk-writes=false\n' \
   > "$SERVER_DIR/server.properties"
 
 docker network create "$NETWORK" > /dev/null
