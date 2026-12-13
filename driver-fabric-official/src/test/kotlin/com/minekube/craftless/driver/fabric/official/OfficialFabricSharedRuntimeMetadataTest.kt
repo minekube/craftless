@@ -27,7 +27,7 @@ class OfficialFabricSharedRuntimeMetadataTest {
                 loaderVersion = "0.19.3",
                 driver = "craftless-driver-fabric-official",
                 driverVersion = "0.1.0-SNAPSHOT",
-                mappings = "craftless-official-bindings-26-2",
+                mappings = "craftless-official-bindings-26-4",
                 installedModsFingerprint =
                     fabricRuntimeFingerprint(
                         "mods",
@@ -77,7 +77,7 @@ class OfficialFabricSharedRuntimeMetadataTest {
         assertEquals("0.19.3", metadata.loaderVersion)
         assertEquals("craftless-driver-fabric-official", metadata.driver)
         assertEquals("0.1.0-SNAPSHOT", metadata.driverVersion)
-        assertEquals("craftless-official-bindings-26-2", metadata.mappings)
+        assertEquals("craftless-official-bindings-26-4", metadata.mappings)
         assertTrue(metadata.installedModsFingerprint.startsWith("mods:"))
         assertEquals(metadata.installedModsFingerprint, repeated.installedModsFingerprint)
         assertEquals(metadata.installedModsFingerprint, reorderedMetadata.installedModsFingerprint)
@@ -99,7 +99,7 @@ class OfficialFabricSharedRuntimeMetadataTest {
                                 loaderVersion = "0.19.3",
                                 driver = "craftless-driver-fabric-official",
                                 driverVersion = "0.1.0-SNAPSHOT",
-                                mappings = "craftless-official-bindings-26-2",
+                                mappings = "craftless-official-bindings-26-4",
                                 installedModsFingerprint = fabricRuntimeFingerprint("mods", listOf("test-mod@1.0.0")),
                                 registryFingerprint = "registries:not-discovered",
                                 serverFeatureFingerprint = "server-features:not-connected",
@@ -166,7 +166,7 @@ class OfficialFabricSharedRuntimeMetadataTest {
                                 loaderVersion = "0.19.3",
                                 driver = "craftless-driver-fabric-official",
                                 driverVersion = "0.1.0-SNAPSHOT",
-                                mappings = "craftless-official-bindings-26-2",
+                                mappings = "craftless-official-bindings-26-4",
                                 installedModsFingerprint = fabricRuntimeFingerprint("mods", listOf("test-mod@1.0.0")),
                                 registryFingerprint = "registries:not-discovered",
                                 serverFeatureFingerprint = "server-features:not-connected",
@@ -208,7 +208,7 @@ class OfficialFabricSharedRuntimeMetadataTest {
                                 loaderVersion = "0.19.3",
                                 driver = "craftless-driver-fabric-official",
                                 driverVersion = "0.1.0-SNAPSHOT",
-                                mappings = "craftless-official-bindings-26-2",
+                                mappings = "craftless-official-bindings-26-4",
                                 installedModsFingerprint = fabricRuntimeFingerprint("mods", listOf("test-mod@1.0.0")),
                                 registryFingerprint = "registries:not-discovered",
                                 serverFeatureFingerprint = "server-features:not-connected",

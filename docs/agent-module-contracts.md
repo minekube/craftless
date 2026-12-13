@@ -198,6 +198,26 @@ Do not package this module as a supported driver lane or add it to
 `driver-mods.json` until launch, self-attach, generated OpenAPI/actions,
 resources, SSE, and public API/CLI gameplay evidence pass.
 
+The lane's compiled identity is a build property, so a new Minecraft release is
+a build-time change, not a source change:
+
+- `craftless.official.minecraftVersion` (default: newest public release)
+- `craftless.official.loaderVersion`
+- `craftless.official.fabricApiVersion`
+- `craftless.official.javaMajorVersion`
+- `craftless.official.laneId`, `craftless.official.providerId`,
+  `craftless.official.artifactKey`,
+  `craftless.official.mappingsFingerprint`,
+  `craftless.official.distributionPath`
+
+`CRAFTLESS_FABRIC_CLIENT_SMOKE=1` (or `CRAFTLESS_OFFICIAL_CLIENT_SMOKE=1`) plus
+`CRAFTLESS_SMOKE_SERVER_HOST`/`CRAFTLESS_SMOKE_SERVER_PORT` turns a plain
+`:driver-fabric-official:runClient` into a standalone client probe: it joins the
+target, sends `CRAFTLESS_SMOKE_EXPECT_CHAT_MESSAGE`, writes
+`official-client-smoke.json` under `CRAFTLESS_SMOKE_ARTIFACTS_DIR`, and exits
+non-zero on failure. Without a target it stays inert, so daemon/self-attach
+launches are unaffected.
+
 Verification: `mise run fabric-lane-check-latest-official`.
 
 ## `driver-fabric-attach/`

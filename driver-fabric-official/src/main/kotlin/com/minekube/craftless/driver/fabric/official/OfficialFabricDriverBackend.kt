@@ -181,6 +181,6 @@ internal fun officialFabricRuntimeMetadataProvider(
 
 private const val OFFICIAL_FABRIC_DRIVER_ID = "craftless-driver-fabric-official"
 private const val OFFICIAL_FABRIC_DRIVER_VERSION = "0.1.0-SNAPSHOT"
-private const val OFFICIAL_FABRIC_MAPPINGS_FINGERPRINT = "craftless-official-bindings-26-2"
+private const val OFFICIAL_FABRIC_MAPPINGS_FINGERPRINT = "craftless-official-bindings-26-4"
 private const val REGISTRIES_NOT_DISCOVERED = "registries:not-discovered"
 private const val WORLD_TIME_QUERY_ADAPTER_KEY = "fabric.world-time-query"

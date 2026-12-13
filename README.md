@@ -307,7 +307,7 @@ Verified product surfaces include:
   invocation, and event streaming;
 - release workflow, install script, Docker runtime image, packaged CLI
   distribution, and reusable GitHub Action;
-- Latest/current `26.2`, current `1.21.6`, and representative older `1.20.6`
+- Latest/current `26.4`, current `1.21.6`, and representative older `1.20.6`
   packaged lanes are verified with generated OpenAPI, projections, SSE,
   JSON-RPC, and `craftless api` invocation evidence;
 - Fabric version support is exposed as a matrix at
@@ -370,6 +370,30 @@ processes:
 CRAFTLESS_LOCAL_SERVER_SMOKE=1 mise exec -- gradle :testkit:localMinecraftServerSmoke
 CRAFTLESS_FABRIC_CLIENT_SMOKE=1 mise exec -- gradle :driver-fabric:fabricClientSmoke
 CRAFTLESS_FINAL_GAMEPLAY=1 mise exec -- gradle :driver-fabric:fabricFinalGameplay
+```
+
+`CRAFTLESS_SMOKE_MINECRAFT_VERSION` selects the *backend* server version and
+`CRAFTLESS_SMOKE_CLIENT_MINECRAFT_VERSION` the *client* runtime lane (default:
+the compiled lane), so a newer-client-to-older-backend run is a real client
+launch instead of a skipped unsupported lane. Point a lane that does not live in
+`driver-fabric` (for example the official `26.4` lane) at the harness with
+`CRAFTLESS_SMOKE_RUNTIME_LANE_JSON`, taken from that lane's generated
+`fabric-driver-lanes.json`.
+
+Smoke clients that are not Craftless-attached drivers have no driver API, so a
+proxy-driven row also needs `CRAFTLESS_DISABLE_SMOKE_PROVISIONING=1` and
+`CRAFTLESS_FABRIC_SMOKE_REQUIRE_EQUIP_ITEM=0`.
+
+Minecraft `26.x` clients render through renderpearl on SDL3, which finds neither a
+usable GLX visual nor a Vulkan device under `Xvfb`. Run those lanes on a headless
+Weston compositor instead:
+
+```sh
+mkdir -p /tmp/xdg-craftless && chmod 700 /tmp/xdg-craftless
+XDG_RUNTIME_DIR=/tmp/xdg-craftless weston --backend=headless-backend.so \
+  --socket=wayland-craftless --width=1280 --height=1024 --idle-time=0 &
+export SDL_VIDEODRIVER=wayland WAYLAND_DISPLAY=wayland-craftless
+export XDG_RUNTIME_DIR=/tmp/xdg-craftless LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
 ```
 
 Release Please opens or updates the release PR on pushes to `main`, manual

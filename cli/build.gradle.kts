@@ -163,6 +163,10 @@ gradle.projectsEvaluated {
     val officialFabricDriverLaneCatalog =
         officialFabricDriverProject.layout.buildDirectory.file("generated/driver-lanes/fabric-driver-lanes.json")
     val configuredExtraFabricDriverLaneRoot = extraFabricDriverLaneRoot.orNull?.asFile
+    // The official lane artifact key is owned by the official lane build, so a lane
+    // version bump never has to be mirrored into this staging map.
+    val officialFabricDriverArtifactKey =
+        officialFabricDriverProject.extensions.extraProperties["officialCompiledArtifactKey"].toString()
     val driverModManifest =
         tasks.register("writeDriverModManifest") {
             val outputFile = layout.buildDirectory.file("generated/driver-mods/driver-mods.json")
@@ -219,7 +223,7 @@ gradle.projectsEvaluated {
                                     .files
                                     .singleFile
 
-                            "fabric-26-2-official-jar" ->
+                            officialFabricDriverArtifactKey ->
                                 officialFabricDriverJar
                                     .get()
                                     .outputs
@@ -246,7 +250,7 @@ gradle.projectsEvaluated {
         tasks.register("verifyInstallDistDriverLanes") {
             dependsOn("installDist")
             inputs.file(layout.buildDirectory.file("install/craftless/driver-mods.json"))
-            inputs.file(layout.buildDirectory.file("install/craftless/mods/fabric-26.2/craftless-driver-fabric-official.jar"))
+            inputs.file(officialFabricDriverLaneCatalog)
 
             doLast {
                 val installRoot =
@@ -260,9 +264,20 @@ gradle.projectsEvaluated {
                 val entries = catalogEntries(JsonSlurper().parse(manifest) as Map<*, *>)
                 val versions = entries.map { entry -> requiredCatalogString(entry, "minecraftVersion") }.toSet()
                 check("1.21.6" in versions) { "installed Craftless distribution is missing the current Fabric driver lane" }
-                check("26.2" in versions) { "installed Craftless distribution is missing the latest official Fabric driver lane" }
-                check(installRoot.resolve("mods/fabric-26.2/craftless-driver-fabric-official.jar").toFile().isFile) {
-                    "installed Craftless distribution is missing the latest official Fabric driver jar"
+                val officialEntries =
+                    catalogEntries(
+                        JsonSlurper().parse(officialFabricDriverLaneCatalog.get().asFile) as Map<*, *>,
+                    )
+                officialEntries.forEach { officialEntry ->
+                    val officialVersion = requiredCatalogString(officialEntry, "minecraftVersion")
+                    check(officialVersion in versions) {
+                        "installed Craftless distribution is missing the official Fabric driver lane $officialVersion"
+                    }
+                    val officialDistributionPath =
+                        validatedDistributionPath(requiredCatalogString(officialEntry, "distributionPath"))
+                    check(installRoot.resolve(officialDistributionPath).toFile().isFile) {
+                        "installed Craftless distribution is missing the official Fabric driver jar $officialDistributionPath"
+                    }
                 }
             }
         }
