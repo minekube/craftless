@@ -6,6 +6,13 @@ pluginManagement {
     }
 }
 
+// Fabric Loom 1.20 (required for Minecraft 26.4) runs the build on Java 25, while the
+// Yarn/remap lanes keep compiling and running on their Java 21 toolchain. Resolve that
+// toolchain from a JDK provider instead of requiring hand-installed JDKs on every machine.
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     repositories {

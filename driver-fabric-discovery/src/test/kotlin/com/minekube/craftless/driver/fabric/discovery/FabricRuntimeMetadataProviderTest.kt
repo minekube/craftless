@@ -59,7 +59,7 @@ class FabricRuntimeMetadataProviderTest {
                         loaderVersion = "0.19.3",
                         driver = "craftless-driver-fabric-official",
                         driverVersion = "0.1.0-SNAPSHOT",
-                        mappings = "craftless-official-bindings-26-2",
+                        mappings = "craftless-official-bindings-26-4",
                         installedModsFingerprint = "mods:test",
                         registryFingerprint = "registries:not-discovered",
                         serverFeatureFingerprint = "server-features:not-connected",

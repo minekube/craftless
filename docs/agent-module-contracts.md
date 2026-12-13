@@ -69,6 +69,19 @@ requested. A client whose launched process exited on its own is `FAILED` with
 the failure surfaced, never `RUNNING`; only sessions that own the process may
 answer that liveness question.
 
+A windowless client needs a display strategy that the lane can actually render
+on. The daemon selects it per resolved Minecraft lane instead of using one
+global wrapper: lanes below `26` use `xvfb-run`, and `26+` lanes use a headless
+Wayland compositor wrapper because those clients render through renderpearl on
+SDL3 and find neither a Vulkan device nor a matching GLX visual under an X
+server. `CRAFTLESS_WESTON_WRAPPER` (or a `craftless-weston-windowless` on
+`PATH`) selects the compositor wrapper, `CRAFTLESS_WINDOWLESS_WRAPPER` still
+overrides both for every lane, and a `26+` lane with no compositor strategy
+fails closed with an actionable error instead of launching a client that is
+guaranteed to die. The shipped wrapper is `docker/craftless-weston-windowless`;
+`Dockerfile` installs `weston`, Mesa, and Wayland client libraries for it.
+Keep `xvfb-run` for older lanes: the older-lane probes depend on it.
+
 Verification: `mise exec -- gradle :daemon:test`.
 
 ## `protocol/`
@@ -197,6 +210,26 @@ runtime graph plumbing into common modules.
 Do not package this module as a supported driver lane or add it to
 `driver-mods.json` until launch, self-attach, generated OpenAPI/actions,
 resources, SSE, and public API/CLI gameplay evidence pass.
+
+The lane's compiled identity is a build property, so a new Minecraft release is
+a build-time change, not a source change:
+
+- `craftless.official.minecraftVersion` (default: newest public release)
+- `craftless.official.loaderVersion`
+- `craftless.official.fabricApiVersion`
+- `craftless.official.javaMajorVersion`
+- `craftless.official.laneId`, `craftless.official.providerId`,
+  `craftless.official.artifactKey`,
+  `craftless.official.mappingsFingerprint`,
+  `craftless.official.distributionPath`
+
+`CRAFTLESS_FABRIC_CLIENT_SMOKE=1` (or `CRAFTLESS_OFFICIAL_CLIENT_SMOKE=1`) plus
+`CRAFTLESS_SMOKE_SERVER_HOST`/`CRAFTLESS_SMOKE_SERVER_PORT` turns a plain
+`:driver-fabric-official:runClient` into a standalone client probe: it joins the
+target, sends `CRAFTLESS_SMOKE_EXPECT_CHAT_MESSAGE`, writes
+`official-client-smoke.json` under `CRAFTLESS_SMOKE_ARTIFACTS_DIR`, and exits
+non-zero on failure. Without a target it stays inert, so daemon/self-attach
+launches are unaffected.
 
 Verification: `mise run fabric-lane-check-latest-official`.
 

@@ -92,6 +92,15 @@ jobs:
             "",
           ].join("\n"));
           '
+      # Minecraft 26.x renders through renderpearl on SDL3 and cannot start on
+      # Xvfb (no Vulkan device, no matching GLX visual). The daemon selects the
+      # shipped compositor wrapper for 26.x lanes; this installs its display
+      # server. Older lanes keep using xvfb.
+      - name: Prepare headless display for Minecraft 26.x
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends weston
+          echo "CRAFTLESS_WESTON_WRAPPER=$PWD/docker/craftless-weston-windowless" >> "$GITHUB_ENV"
       # The probe's own exit code is captured rather than failing the step, so the
       # classified verdict below is what decides the run.
       - name: Run packaged latest-release probe

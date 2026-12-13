@@ -292,8 +292,8 @@ fun laneSuffix(version: String): String =
         .trim('-')
         .ifBlank { "unknown" }
 
-fun fabricSmokeRuntimeLaneJson(minecraftVersion: String): String {
-    val version = minecraftVersion.takeIf { it.isNotBlank() } ?: fabricCompiledMinecraftVersion
+fun fabricSmokeRuntimeLaneJson(clientLaneVersion: String): String {
+    val version = clientLaneVersion.takeIf { it.isNotBlank() } ?: fabricCompiledMinecraftVersion
     val lane =
         when (version) {
             fabricCompiledMinecraftVersion ->
@@ -425,6 +425,11 @@ tasks.register<JavaExec>("fabricClientSmoke") {
     dependsOn(":testkit:classes")
     classpath = testkitSourceSets.named("main").get().runtimeClasspath
     mainClass.set("com.minekube.craftless.testkit.LocalMinecraftServerSmokeKt")
+    // The harness spawns the local Minecraft server with its own JVM. Newest servers are
+    // Java 25 class files, so the harness must not run on the lane's older toolchain.
+    javaLauncher.set(
+        javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) },
+    )
 
     val fabricSmokeEnabled =
         System.getenv("CRAFTLESS_FABRIC_CLIENT_SMOKE") == "1" ||
@@ -435,6 +440,15 @@ tasks.register<JavaExec>("fabricClientSmoke") {
     val fabricSmokeMinecraftVersion =
         System
             .getenv("CRAFTLESS_SMOKE_MINECRAFT_VERSION")
+            ?.takeIf { it.isNotBlank() }
+            ?: fabricCompiledMinecraftVersion
+    // The runtime lane describes the *client* lane. The backend server version above is a
+    // separate axis: a real newer-client-to-older-backend row runs the compiled client lane
+    // against a different local server version, so deriving the lane from the server version
+    // would mark every cross-version row unsupported and skip the client entirely.
+    val fabricSmokeClientLaneVersion =
+        System
+            .getenv("CRAFTLESS_SMOKE_CLIENT_MINECRAFT_VERSION")
             ?.takeIf { it.isNotBlank() }
             ?: fabricCompiledMinecraftVersion
     environment("CRAFTLESS_FABRIC_CLIENT_SMOKE", System.getenv("CRAFTLESS_FABRIC_CLIENT_SMOKE").orEmpty())
@@ -456,7 +470,7 @@ tasks.register<JavaExec>("fabricClientSmoke") {
         System.getenv("CRAFTLESS_SMOKE_RUNTIME_LANE_JSON").isNullOrBlank() &&
         System.getenv("CRAFTLESS_SMOKE_RUNTIME_LANE_FILE").isNullOrBlank()
     ) {
-        environment("CRAFTLESS_SMOKE_RUNTIME_LANE_JSON", fabricSmokeRuntimeLaneJson(fabricSmokeMinecraftVersion))
+        environment("CRAFTLESS_SMOKE_RUNTIME_LANE_JSON", fabricSmokeRuntimeLaneJson(fabricSmokeClientLaneVersion))
     }
     if (fabricSmokeEnabled && System.getenv("CRAFTLESS_SMOKE_EXPECT_CHAT_MESSAGE").isNullOrBlank()) {
         environment(
@@ -515,6 +529,11 @@ tasks.register<JavaExec>("fabricFinalGameplay") {
     dependsOn(":testkit:classes")
     classpath = testkitSourceSets.named("main").get().runtimeClasspath
     mainClass.set("com.minekube.craftless.testkit.LocalMinecraftServerSmokeKt")
+    // The harness spawns the local Minecraft server with its own JVM. Newest servers are
+    // Java 25 class files, so the harness must not run on the lane's older toolchain.
+    javaLauncher.set(
+        javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) },
+    )
 
     val finalGameplayEnabled =
         System.getenv("CRAFTLESS_FINAL_GAMEPLAY") == "1" ||

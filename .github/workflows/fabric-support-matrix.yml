@@ -40,8 +40,13 @@ jobs:
             libxfixes3 \
             libxrandr2 \
             libxtst6 \
+            weston \
             xauth \
             xvfb
+      # Rows for Minecraft 26.x cannot start on Xvfb; the daemon selects the
+      # shipped headless-Wayland wrapper for those lanes.
+      - name: Point Minecraft 26.x lanes at the headless compositor
+        run: echo "CRAFTLESS_WESTON_WRAPPER=$PWD/docker/craftless-weston-windowless" >> "$GITHUB_ENV"
       - name: Run supported Fabric matrix probes
         run: mise run packaged-fabric-supported-matrix-probe
       - uses: actions/upload-artifact@v6

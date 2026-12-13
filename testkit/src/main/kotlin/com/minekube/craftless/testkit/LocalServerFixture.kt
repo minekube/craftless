@@ -44,6 +44,8 @@ data class LocalServerFixture(
             spawn-protection=0
             difficulty=peaceful
             spawn-monsters=false
+            # Minecraft 26.x defaults white-list to true, which kicks every smoke client.
+            white-list=false
             """.trimIndent() + "\n",
         )
 
@@ -504,9 +506,13 @@ private fun String.toLocalServerEvidence(): LocalServerEvidence? {
 
 private const val PLAYER_NAME_PATTERN = "([A-Za-z0-9_]{1,16})"
 private const val COORDINATE_PATTERN = "(-?\\d+(?:\\.\\d+)?)"
-private val joinedGameRegex = Regex("$PLAYER_NAME_PATTERN joined the game")
-private val leftGameRegex = Regex("$PLAYER_NAME_PATTERN left the game")
-private val chatRegex = Regex("(?:\\[Not Secure] )?<$PLAYER_NAME_PATTERN> (.+)")
+
+// Minecraft 26.x relays join/quit/chat lines as system chat, e.g.
+// "[Server thread/INFO]: System chat: Player1 joined the game".
+private const val SYSTEM_CHAT_PREFIX = "(?:System chat: )?"
+private val joinedGameRegex = Regex("$SYSTEM_CHAT_PREFIX$PLAYER_NAME_PATTERN joined the game")
+private val leftGameRegex = Regex("$SYSTEM_CHAT_PREFIX$PLAYER_NAME_PATTERN left the game")
+private val chatRegex = Regex("$SYSTEM_CHAT_PREFIX(?:\\[Not Secure] )?<$PLAYER_NAME_PATTERN> (.+)")
 private val movementRegex =
     Regex(
         "\\[Craftless] $PLAYER_NAME_PATTERN moved from " +

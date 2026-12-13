@@ -2,6 +2,46 @@ plugins {
     id("net.fabricmc.fabric-loom")
 }
 
+fun officialLaneProperty(
+    name: String,
+    defaultValue: String,
+): String = providers.gradleProperty(name).orElse(defaultValue).get()
+
+fun officialLaneIntProperty(
+    name: String,
+    defaultValue: Int,
+): Int = officialLaneProperty(name, defaultValue.toString()).toInt()
+
+// The official lane is the latest/current Fabric lane: its defaults track the newest
+// supported Minecraft release so a plain `:driver-fabric-official:runClient` is a real
+// latest-release client. Every value stays overridable per lane build (see
+// `docs/agent-module-contracts.md#driver-fabric-official`).
+val officialCompiledMinecraftVersion =
+    officialLaneProperty("craftless.official.minecraftVersion", "26.4")
+val officialCompiledLoaderVersion =
+    officialLaneProperty("craftless.official.loaderVersion", "0.20.1")
+val officialCompiledApiVersion =
+    officialLaneProperty("craftless.official.fabricApiVersion", "0.169.3+26.4")
+val officialCompiledJavaMajorVersion =
+    officialLaneIntProperty("craftless.official.javaMajorVersion", 25)
+val officialCompiledLaneId =
+    officialLaneProperty("craftless.official.laneId", "fabric-official-current-lane")
+val officialCompiledProviderId =
+    officialLaneProperty("craftless.official.providerId", "fabric-26-4-official-lane")
+val officialCompiledArtifactKey =
+    officialLaneProperty("craftless.official.artifactKey", "fabric-official-current-jar")
+val officialCompiledMappingsFingerprint =
+    officialLaneProperty("craftless.official.mappingsFingerprint", "craftless-fabric-official-26-4")
+val officialCompiledDistributionPath =
+    officialLaneProperty(
+        "craftless.official.distributionPath",
+        "mods/fabric-26.4/craftless-driver-fabric-official.jar",
+    )
+
+// Consumed by the CLI distribution staging so lane identity stays owned here.
+extensions.extraProperties["officialCompiledArtifactKey"] = officialCompiledArtifactKey
+extensions.extraProperties["officialCompiledMinecraftVersion"] = officialCompiledMinecraftVersion
+
 fun jsonString(value: String): String =
     buildString {
         append('"')
@@ -24,14 +64,14 @@ fun jsonStringArray(values: List<String>): String = values.joinToString(prefix =
 
 java {
     toolchain {
-        languageVersion.set(JavaLanguageVersion.of(25))
+        languageVersion.set(JavaLanguageVersion.of(officialCompiledJavaMajorVersion))
     }
 }
 
 dependencies {
-    "minecraft"("com.mojang:minecraft:26.2")
-    implementation("net.fabricmc:fabric-loader:0.19.3")
-    implementation("net.fabricmc.fabric-api:fabric-api:0.153.0+26.2")
+    "minecraft"("com.mojang:minecraft:$officialCompiledMinecraftVersion")
+    implementation("net.fabricmc:fabric-loader:$officialCompiledLoaderVersion")
+    implementation("net.fabricmc.fabric-api:fabric-api:$officialCompiledApiVersion")
     implementation(project(":driver-api"))
     implementation(project(":driver-runtime"))
     implementation(project(":driver-fabric-attach"))
@@ -71,8 +111,18 @@ dependencies {
 
 tasks.processResources {
     inputs.property("version", project.version)
+    inputs.property("minecraftVersion", officialCompiledMinecraftVersion)
+    inputs.property("fabricLoaderVersion", officialCompiledLoaderVersion)
+    inputs.property("fabricApiVersion", officialCompiledApiVersion)
+    inputs.property("javaMajorVersion", officialCompiledJavaMajorVersion)
     filesMatching("fabric.mod.json") {
-        expand("version" to project.version)
+        expand(
+            "version" to project.version,
+            "minecraftVersion" to officialCompiledMinecraftVersion,
+            "fabricLoaderVersion" to officialCompiledLoaderVersion,
+            "fabricApiVersion" to officialCompiledApiVersion,
+            "javaMajorVersion" to officialCompiledJavaMajorVersion,
+        )
     }
 }
 
@@ -82,6 +132,15 @@ tasks.register("writeOfficialFabricDriverLaneCatalog") {
     group = "build"
     description = "Generates the packaged official Fabric latest/current driver lane catalog."
 
+    inputs.property("officialCompiledMinecraftVersion", officialCompiledMinecraftVersion)
+    inputs.property("officialCompiledLoaderVersion", officialCompiledLoaderVersion)
+    inputs.property("officialCompiledApiVersion", officialCompiledApiVersion)
+    inputs.property("officialCompiledJavaMajorVersion", officialCompiledJavaMajorVersion)
+    inputs.property("officialCompiledLaneId", officialCompiledLaneId)
+    inputs.property("officialCompiledProviderId", officialCompiledProviderId)
+    inputs.property("officialCompiledArtifactKey", officialCompiledArtifactKey)
+    inputs.property("officialCompiledMappingsFingerprint", officialCompiledMappingsFingerprint)
+    inputs.property("officialCompiledDistributionPath", officialCompiledDistributionPath)
     outputs.file(generatedOfficialFabricDriverLaneCatalog)
 
     doLast {
@@ -93,15 +152,15 @@ tasks.register("writeOfficialFabricDriverLaneCatalog") {
               "entries": [
                 {
                   "loader": "FABRIC",
-                  "minecraftVersion": "26.2",
-                  "loaderVersion": "0.19.3",
-                  "path": "mods/fabric-26.2/craftless-driver-fabric-official.jar",
-                  "providerId": "fabric-26-2-official-lane",
-                  "artifactKey": "fabric-26-2-official-jar",
-                  "fabricApiVersion": "0.153.0+26.2",
-                  "javaMajorVersion": 25,
-                  "mappingsFingerprint": "craftless-fabric-official-26-2",
-                  "distributionPath": "mods/fabric-26.2/craftless-driver-fabric-official.jar"
+                  "minecraftVersion": ${jsonString(officialCompiledMinecraftVersion)},
+                  "loaderVersion": ${jsonString(officialCompiledLoaderVersion)},
+                  "path": ${jsonString(officialCompiledDistributionPath)},
+                  "providerId": ${jsonString(officialCompiledProviderId)},
+                  "artifactKey": ${jsonString(officialCompiledArtifactKey)},
+                  "fabricApiVersion": ${jsonString(officialCompiledApiVersion)},
+                  "javaMajorVersion": $officialCompiledJavaMajorVersion,
+                  "mappingsFingerprint": ${jsonString(officialCompiledMappingsFingerprint)},
+                  "distributionPath": ${jsonString(officialCompiledDistributionPath)}
                 }
               ]
             }
@@ -125,7 +184,7 @@ tasks.register<JavaExec>("officialFabricAttachProbe") {
             rootProjectPath,
             "exec",
             "java@temurin-25.0.3+9.0.LTS",
-            "gradle@9.6.0",
+            "gradle@9.9.4",
             "--",
             "gradle",
             "-p",

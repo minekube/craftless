@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "craftless-driver-fabric-official",
   "version": "${version}",
-  "name": "Craftless Driver Fabric official lane probe",
+  "name": "Craftless Driver Fabric official lane probe ${minecraftVersion}",
   "description": "Internal Craftless latest/current Fabric official-mapping lane probe.",
   "authors": [
     "Minekube"
@@ -15,9 +15,9 @@
     ]
   },
   "depends": {
-    "fabric-api": ">=0.153.0+26.2",
-    "fabricloader": ">=0.19.3",
-    "minecraft": "26.2",
-    "java": ">=25"
+    "fabric-api": ">=${fabricApiVersion}",
+    "fabricloader": ">=${fabricLoaderVersion}",
+    "minecraft": "${minecraftVersion}",
+    "java": ">=${javaMajorVersion}"
   }
 }

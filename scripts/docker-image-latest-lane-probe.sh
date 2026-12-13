@@ -123,6 +123,18 @@ docker run --rm "${PLATFORM_ARG[@]}" --entrypoint /bin/sh "$IMAGE" -c \
   'test -f /opt/craftless/driver-mods.json && test -z "${CRAFTLESS_FABRIC_DRIVER_MOD:-}" && env | sort' \
   > "$ARTIFACTS_DIR/image-environment.txt"
 
+# Minecraft 26.x cannot render on an X server, so the lane under test needs the
+# image's Wayland strategy to be present before a client is launched at all.
+docker run --rm "${PLATFORM_ARG[@]}" --entrypoint /bin/sh "$IMAGE" -c \
+  'command -v weston && command -v craftless-weston-windowless' \
+  > "$ARTIFACTS_DIR/image-windowless-strategy.txt" 2>&1
+MINECRAFT_MAJOR="${MINECRAFT_VERSION%%.*}"
+if [ "$MINECRAFT_MAJOR" -ge 26 ]; then
+  docker run --rm "${PLATFORM_ARG[@]}" --entrypoint /bin/sh "$IMAGE" -c \
+    'test -x "$CRAFTLESS_WESTON_WRAPPER" && printf "%s\n" "$CRAFTLESS_WESTON_WRAPPER"' \
+    >> "$ARTIFACTS_DIR/image-windowless-strategy.txt" 2>&1
+fi
+
 SERVER_METADATA="$ARTIFACTS_DIR/minecraft-server-metadata.json"
 MINECRAFT_VERSION="$MINECRAFT_VERSION" SERVER_METADATA="$SERVER_METADATA" SERVER_DIR="$SERVER_DIR" mise exec -- bun --eval '
 const fs = await import("node:fs/promises");
@@ -151,7 +163,10 @@ process.stdout.write(String(JSON.parse(await fs.readFile(process.env.SERVER_META
 ')"
 
 printf 'eula=true\n' > "$SERVER_DIR/eula.txt"
-printf 'online-mode=false\nlevel-type=minecraft\\:flat\nspawn-protection=0\nmax-players=4\nview-distance=6\nsync-chunk-writes=false\n' \
+# Minecraft 26.x defaults white-list to true, which kicks the probe's offline
+# player at login ("You are not white-listed on this server!") and looks exactly
+# like a client that never reached play state. Older lanes defaulted to false.
+printf 'online-mode=false\nwhite-list=false\nlevel-type=minecraft\\:flat\nspawn-protection=0\nmax-players=4\nview-distance=6\nsync-chunk-writes=false\n' \
   > "$SERVER_DIR/server.properties"
 
 docker network create "$NETWORK" > /dev/null
@@ -293,6 +308,28 @@ if [ "$joined" != "1" ]; then
   exit 1
 fi
 
+# A join does not prove which display the client got. On 26.x an X server cannot
+# work at all, so require the compositor strategy the daemon selected in the
+# client log; on older lanes xvfb stays the strategy and nothing changes.
+if [ "$MINECRAFT_MAJOR" -ge 26 ]; then
+  windowless_evidence=""
+  for _ in $(seq 1 60); do
+    windowless_evidence="$(docker exec "$CRAFTLESS_CONTAINER" /bin/sh -c \
+      'find /var/lib/craftless/instances -name client.log -exec grep -h "weston headless compositor" {} + 2>/dev/null | head -n 1' \
+      2>/dev/null || true)"
+    if [ -n "$windowless_evidence" ]; then break; fi
+    sleep 1
+  done
+  printf '%s\n' "${windowless_evidence:-missing}" > "$ARTIFACTS_DIR/windowless-strategy-evidence.txt"
+  if [ -z "$windowless_evidence" ]; then
+    docker exec "$CRAFTLESS_CONTAINER" /bin/sh -c \
+      'find /var/lib/craftless/instances -name client.log -exec tail -n 60 {} +' \
+      > "$ARTIFACTS_DIR/windowless-strategy-client-log.txt" 2>&1 || true
+    echo "client $CLIENT_ID reached play state but never launched on the image's weston compositor" >&2
+    exit 1
+  fi
+fi
+
 # The in-world client must also serve its generated per-client contract.
 API="$API" CLIENT_ID="$CLIENT_ID" ARTIFACTS_DIR="$ARTIFACTS_DIR" TIMEOUT_MS="$TIMEOUT_MS" mise exec -- bun --eval '
 const fs = await import("node:fs/promises");
@@ -334,12 +371,16 @@ const openapi = await read("client-openapi-connected.json");
 const serverLog = await fs.readFile(path.join(artifactsDir, "minecraft-server-join.log"), "utf8");
 const joinLine = serverLog.split("\n").find((line) => line.includes(`${process.env.PLAYER_NAME} joined the game`));
 if (!joinLine) throw new Error("server log has no join line");
+const windowlessStrategy = await fs
+  .readFile(path.join(artifactsDir, "windowless-strategy-evidence.txt"), "utf8")
+  .catch(() => "");
 const summary = {
   status: "joined",
   image: process.env.IMAGE,
   minecraftVersion: process.env.MINECRAFT_VERSION,
   clientState: client.state,
   serverJoinLine: joinLine.trim(),
+  windowlessStrategy: windowlessStrategy.trim() || "not-asserted",
   actionCount: Array.isArray(actions) ? actions.length : 0,
   resourceIds: (openapi["x-craftless-resources"] ?? []).map((resource) => resource.id),
 };

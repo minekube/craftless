@@ -286,7 +286,7 @@ class FabricDriverModuleTest {
         assertTrue(latestTask.isNotBlank(), "latest official Fabric lane probe task is missing")
         assertTrue(latestTask.contains("fabric-lane-check-latest-official.log"))
         assertTrue(latestTask.contains("fabric-lane-check-latest-official.status"))
-        assertTrue(latestTask.contains("mise exec java@temurin-25.0.3+9.0.LTS gradle@9.6.0 -- gradle"))
+        assertTrue(latestTask.contains("mise exec java@temurin-25.0.3+9.0.LTS gradle@9.9.4 -- gradle"))
         assertTrue(latestTask.contains(":driver-fabric-official:compileKotlin"))
         assertTrue(latestTask.contains(":driver-fabric-official:processResources"))
         assertTrue(latestTask.contains(":driver-fabric-official:jar"))
@@ -307,7 +307,7 @@ class FabricDriverModuleTest {
         val officialBuild = root.resolve("driver-fabric-official/build.gradle.kts")
 
         assertTrue(settings.contains("\"driver-fabric-official\""))
-        assertTrue(rootBuild.contains("id(\"net.fabricmc.fabric-loom\") version \"1.17.12\" apply false"))
+        assertTrue(rootBuild.contains("id(\"net.fabricmc.fabric-loom\") version \"1.20.2\" apply false"))
         assertTrue(latestTask.contains(":driver-fabric-official:compileKotlin"))
         assertTrue(latestTask.contains(":driver-fabric-official:processResources"))
         assertTrue(latestTask.contains(":driver-fabric-official:jar"))
@@ -315,10 +315,34 @@ class FabricDriverModuleTest {
         assertTrue(Files.exists(officialBuild), "official Fabric lane build file is missing")
         val officialBuildSource = Files.readString(officialBuild)
         assertTrue(officialBuildSource.contains("id(\"net.fabricmc.fabric-loom\")"))
-        assertTrue(officialBuildSource.contains("com.mojang:minecraft:26.2"))
-        assertTrue(officialBuildSource.contains("net.fabricmc:fabric-loader:0.19.3"))
-        assertTrue(officialBuildSource.contains("net.fabricmc.fabric-api:fabric-api:0.153.0+26.2"))
-        assertTrue(officialBuildSource.contains("JavaLanguageVersion.of(25)"))
+        val officialBackendSource =
+            Files.readString(
+                root.resolve(
+                    "driver-fabric-official/src/main/kotlin/com/minekube/craftless/driver/fabric/official/OfficialFabricDriverBackend.kt",
+                ),
+            )
+        val laneDefaultVersion =
+            Regex("craftless\\.official\\.minecraftVersion\", \"([^\"]+)\"")
+                .find(officialBuildSource)
+                ?.groupValues
+                ?.get(1)
+        requireNotNull(laneDefaultVersion) { "official lane default Minecraft version is missing" }
+        assertTrue(
+            officialBackendSource.contains(
+                "craftless-official-bindings-${laneDefaultVersion.replace('.', '-')}",
+            ),
+            "official runtime mappings fingerprint must track the lane's default Minecraft version",
+        )
+        assertTrue(officialBuildSource.contains("com.mojang:minecraft:\$officialCompiledMinecraftVersion"))
+        assertTrue(officialBuildSource.contains("net.fabricmc:fabric-loader:\$officialCompiledLoaderVersion"))
+        assertTrue(officialBuildSource.contains("net.fabricmc.fabric-api:fabric-api:\$officialCompiledApiVersion"))
+        assertTrue(officialBuildSource.contains("JavaLanguageVersion.of(officialCompiledJavaMajorVersion)"))
+        // Defaults must track the newest public Minecraft release; properties keep the lane
+        // instantiable for a newer client without editing this module.
+        assertTrue(officialBuildSource.contains("\"craftless.official.minecraftVersion\", \"26.4\""))
+        assertTrue(officialBuildSource.contains("\"craftless.official.loaderVersion\", \"0.20.1\""))
+        assertTrue(officialBuildSource.contains("\"craftless.official.fabricApiVersion\", \"0.169.3+26.4\""))
+        assertTrue(officialBuildSource.contains("\"craftless.official.javaMajorVersion\", 25"))
         assertFalse(officialBuildSource.contains("fabric-loom-remap"))
         assertFalse(officialBuildSource.contains("craftless.fabric.yarnMappings"))
     }
@@ -484,7 +508,7 @@ class FabricDriverModuleTest {
         )
         assertTrue(officialBuild.contains("CRAFTLESS_OFFICIAL_FABRIC_ATTACH_PROBE"))
         assertTrue(officialBuild.contains("java@temurin-25.0.3+9.0.LTS"))
-        assertTrue(officialBuild.contains("gradle@9.6.0"))
+        assertTrue(officialBuild.contains("gradle@9.9.4"))
         assertTrue(officialBuild.contains(":driver-fabric-official:runClient"))
         assertTrue(settings.contains("\"driver-fabric-discovery\""))
         assertTrue(fabricBuild.contains("project(\":driver-fabric-discovery\")"))
@@ -555,11 +579,11 @@ class FabricDriverModuleTest {
         assertTrue(probeRunner.contains("exitProcess(1)"))
         manifestFiles.forEach { manifest ->
             val manifestText = Files.readString(manifest)
-            assertTrue(manifestText.contains("\"minecraftVersion\": \"26.2\""))
-            assertTrue(manifestText.contains("\"fabricApiVersion\": \"0.153.0+26.2\""))
+            assertTrue(manifestText.contains("\"minecraftVersion\": \"26.4\""))
+            assertTrue(manifestText.contains("\"fabricApiVersion\": \"0.169.3+26.4\""))
             assertTrue(manifestText.contains("\"javaMajorVersion\": 25"))
-            assertTrue(manifestText.contains("\"mappingsFingerprint\": \"craftless-fabric-official-26-2\""))
-            assertTrue(manifestText.contains("\"path\": \"mods/fabric-26.2/craftless-driver-fabric-official.jar\""))
+            assertTrue(manifestText.contains("\"mappingsFingerprint\": \"craftless-fabric-official-26-4\""))
+            assertTrue(manifestText.contains("\"path\": \"mods/fabric-26.4/craftless-driver-fabric-official.jar\""))
             assertFalse(manifestText.contains("\"artifactKey\""))
             assertFalse(manifestText.contains("\"distributionPath\""))
         }
@@ -1177,6 +1201,24 @@ class FabricDriverModuleTest {
         assertTrue(buildScript.contains("fabricSmokeRuntimeLaneJson"))
         assertTrue(buildScript.contains("\"CRAFTLESS_SMOKE_RUNTIME_LANE_JSON\""))
         assertTrue(buildScript.contains("\"unsupported-version\""))
+        assertTrue(buildScript.contains("\"CRAFTLESS_SMOKE_CLIENT_MINECRAFT_VERSION\""))
+        assertTrue(
+            buildScript.contains("javaLauncher.set("),
+            "smoke harness must run on a Java 25 launcher so newest (26.x) servers can start",
+        )
+        assertTrue(
+            buildScript.contains("languageVersion.set(JavaLanguageVersion.of(25))"),
+        )
+        assertTrue(
+            buildScript.contains(
+                "fabricSmokeRuntimeLaneJson(fabricSmokeClientLaneVersion)",
+            ),
+            "smoke runtime lane must describe the client lane, not the backend server version",
+        )
+        assertFalse(
+            buildScript.contains("fabricSmokeRuntimeLaneJson(fabricSmokeMinecraftVersion)"),
+            "deriving the runtime lane from the backend version skips the real client on every cross-version row",
+        )
         assertFalse(buildScript.contains("latest-release-26-2"))
         assertFalse(buildScript.contains("older-release-1-20-6"))
         assertFalse(buildScript.contains("\"26.2\" ->"))

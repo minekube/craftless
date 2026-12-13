@@ -7,6 +7,10 @@ import net.fabricmc.api.ClientModInitializer
 class CraftlessFabricOfficialEntrypoint : ClientModInitializer {
     override fun onInitializeClient() {
         MinecraftOfficialFabricEventSources.register()
+        if (OfficialFabricClientSmoke.startFromEnvironment()) {
+            // A standalone smoke owns the client lifecycle and has no daemon to attach to.
+            return
+        }
         val backend = OfficialFabricDriverBackend()
         FabricDriverSelfAttach.startFromEnvironment(
             sessionFactory = { clientId ->

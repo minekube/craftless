@@ -1,6 +1,6 @@
 [tools]
-java = "temurin-21.0.11+10.0.LTS"
-gradle = "9.6.0"
+java = "temurin-25.0.3+9.0.LTS"
+gradle = "9.9.4"
 bun = "1.3.14"
 
 [tasks.jvm-test]
@@ -105,7 +105,7 @@ description = "Compile-probe the latest Fabric driver lane through the official 
 run = """
 mkdir -p build/reports
 set +e
-mise exec java@temurin-25.0.3+9.0.LTS gradle@9.6.0 -- gradle :driver-fabric-official:compileKotlin :driver-fabric-official:processResources :driver-fabric-official:jar \
+mise exec java@temurin-25.0.3+9.0.LTS gradle@9.9.4 -- gradle :driver-fabric-official:compileKotlin :driver-fabric-official:processResources :driver-fabric-official:jar \
   > build/reports/fabric-lane-check-latest-official.log 2>&1
 status=$?
 set -e
@@ -138,7 +138,7 @@ run = [
     "mkdir -p build/driver-lanes/older build/driver-lanes/latest-official",
     "mkdir -p build/driver-lanes/mods/fabric-1.20.6",
     "mkdir -p build/driver-lanes/mods/fabric-1.21.6/runtime",
-    "mkdir -p build/driver-lanes/mods/fabric-26.2",
+    "mkdir -p build/driver-lanes/mods/fabric-26.4",
     "mise exec -- gradle :driver-fabric:remapJar :driver-fabric:writeFabricDriverLaneCatalog :driver-fabric:preparePathfinderRuntime -Pcraftless.fabric.minecraftVersion=1.20.6 -Pcraftless.fabric.yarnMappings=1.20.6+build.3 -Pcraftless.fabric.loaderVersion=0.19.3 -Pcraftless.fabric.apiVersion=0.100.8+1.20.6 -Pcraftless.fabric.javaMajorVersion=21 -Pcraftless.fabric.laneId=fabric-1-20-6-lane -Pcraftless.fabric.providerId=fabric-1-20-6-lane -Pcraftless.fabric.artifactKey=fabric-1-20-6-remap-jar -Pcraftless.fabric.mappingsFingerprint=craftless-fabric-bindings-1-20-6 -Pcraftless.fabric.distributionPath=mods/fabric-1.20.6/craftless-driver-fabric.jar",
     "find driver-fabric/build/libs -maxdepth 1 -type f -name 'driver-fabric-*.jar' ! -name '*-sources.jar' ! -name 'driver-fabric-*_*' -exec cp {} build/driver-lanes/mods/fabric-1.20.6/craftless-driver-fabric.jar \\; -quit",
     "cp driver-fabric/build/pathfinder/baritone-api-fabric-1.15.0.jar build/driver-lanes/mods/fabric-1.21.6/runtime/baritone-api-fabric-1.15.0.jar",
@@ -148,51 +148,51 @@ run = [
     "test -f build/driver-lanes/mods/fabric-1.21.6/runtime/baritone-api-fabric-1.15.0.jar",
     "test -f build/driver-lanes/mods/fabric-1.21.6/runtime/nether-pathfinder-1.4.1.jar",
     "grep -q '\"minecraftVersion\": \"1.20.6\"' build/driver-lanes/older/fabric-driver-lanes.json",
-    "mise exec java@temurin-25.0.3+9.0.LTS gradle@9.6.0 -- gradle :driver-fabric-official:jar",
-    "find driver-fabric-official/build/libs -maxdepth 1 -type f -name 'driver-fabric-official-*.jar' ! -name '*-sources.jar' -exec cp {} build/driver-lanes/mods/fabric-26.2/craftless-driver-fabric-official.jar \\; -quit",
-    "test -f build/driver-lanes/mods/fabric-26.2/craftless-driver-fabric-official.jar",
-    "printf '%s\n' '{' '  \"entries\": [' '    {' '      \"loader\": \"FABRIC\",' '      \"minecraftVersion\": \"26.2\",' '      \"loaderVersion\": \"0.19.3\",' '      \"path\": \"mods/fabric-26.2/craftless-driver-fabric-official.jar\",' '      \"providerId\": \"fabric-26-2-official-lane\",' '      \"artifactKey\": \"fabric-26-2-official-jar\",' '      \"fabricApiVersion\": \"0.153.0+26.2\",' '      \"javaMajorVersion\": 25,' '      \"mappingsFingerprint\": \"craftless-fabric-official-26-2\",' '      \"distributionPath\": \"mods/fabric-26.2/craftless-driver-fabric-official.jar\"' '    }' '  ]' '}' > build/driver-lanes/latest-official/fabric-driver-lanes.json",
-    "grep -q '\"minecraftVersion\": \"26.2\"' build/driver-lanes/latest-official/fabric-driver-lanes.json",
-    "grep -q '\"fabricApiVersion\": \"0.153.0+26.2\"' build/driver-lanes/latest-official/fabric-driver-lanes.json",
+    "mise exec java@temurin-25.0.3+9.0.LTS gradle@9.9.4 -- gradle :driver-fabric-official:jar :driver-fabric-official:writeOfficialFabricDriverLaneCatalog",
+    "find driver-fabric-official/build/libs -maxdepth 1 -type f -name 'driver-fabric-official-*.jar' ! -name '*-sources.jar' -exec cp {} build/driver-lanes/mods/fabric-26.4/craftless-driver-fabric-official.jar \\; -quit",
+    "test -f build/driver-lanes/mods/fabric-26.4/craftless-driver-fabric-official.jar",
+    "cp driver-fabric-official/build/generated/driver-lanes/fabric-driver-lanes.json build/driver-lanes/latest-official/fabric-driver-lanes.json",
+    "grep -q '\"minecraftVersion\": \"26.4\"' build/driver-lanes/latest-official/fabric-driver-lanes.json",
+    "grep -q '\"fabricApiVersion\": \"0.169.3+26.4\"' build/driver-lanes/latest-official/fabric-driver-lanes.json",
     "grep -q '\"javaMajorVersion\": 25' build/driver-lanes/latest-official/fabric-driver-lanes.json",
     "mise exec -- gradle :cli:distZip :cli:distTar :driver-fabric:remapJar -Pcraftless.extraFabricDriverLaneRoot=build/driver-lanes -Pcraftless.fabric.runtimeMods=mods/fabric-1.21.6/runtime/baritone-api-fabric-1.15.0.jar,mods/fabric-1.21.6/runtime/nether-pathfinder-1.4.1.jar",
     "tar -tf cli/build/distributions/craftless-*.tar | grep -q '/mods/craftless-driver-fabric.jar$'",
     "tar -tf cli/build/distributions/craftless-*.tar | grep -q '/mods/fabric-1.20.6/craftless-driver-fabric.jar$'",
     "tar -tf cli/build/distributions/craftless-*.tar | grep -q '/mods/fabric-1.21.6/runtime/baritone-api-fabric-1.15.0.jar$'",
     "tar -tf cli/build/distributions/craftless-*.tar | grep -q '/mods/fabric-1.21.6/runtime/nether-pathfinder-1.4.1.jar$'",
-    "tar -tf cli/build/distributions/craftless-*.tar | grep -q '/mods/fabric-26.2/craftless-driver-fabric-official.jar$'",
+    "tar -tf cli/build/distributions/craftless-*.tar | grep -q '/mods/fabric-26.4/craftless-driver-fabric-official.jar$'",
     "tar -tf cli/build/distributions/craftless-*.tar | grep -q '/driver-mods.json$'",
     "tar_driver_mods_entry=\"$(tar -tf cli/build/distributions/craftless-*.tar | grep '/driver-mods.json$' | head -n 1)\"; tar -xOf cli/build/distributions/craftless-*.tar \"$tar_driver_mods_entry\" > build/driver-mods-from-tar.json",
     "grep -q 'fabricApiVersion' build/driver-mods-from-tar.json",
     "grep -q 'javaMajorVersion' build/driver-mods-from-tar.json",
     "grep -q 'mappingsFingerprint' build/driver-mods-from-tar.json",
     "grep -q '\"minecraftVersion\": \"1.20.6\"' build/driver-mods-from-tar.json",
-    "grep -q '\"minecraftVersion\": \"26.2\"' build/driver-mods-from-tar.json",
+    "grep -q '\"minecraftVersion\": \"26.4\"' build/driver-mods-from-tar.json",
     "grep -q '\"javaMajorVersion\": 25' build/driver-mods-from-tar.json",
-    "grep -q 'craftless-fabric-official-26-2' build/driver-mods-from-tar.json",
+    "grep -q 'craftless-fabric-official-26-4' build/driver-mods-from-tar.json",
     "grep -q 'mods/fabric-1.20.6/craftless-driver-fabric.jar' build/driver-mods-from-tar.json",
     "grep -q 'runtimeMods' build/driver-mods-from-tar.json",
     "grep -q 'mods/fabric-1.21.6/runtime/baritone-api-fabric-1.15.0.jar' build/driver-mods-from-tar.json",
-    "grep -q 'mods/fabric-26.2/craftless-driver-fabric-official.jar' build/driver-mods-from-tar.json",
+    "grep -q 'mods/fabric-26.4/craftless-driver-fabric-official.jar' build/driver-mods-from-tar.json",
     "! grep -q 'artifactKey' build/driver-mods-from-tar.json",
     "! grep -q 'distributionPath' build/driver-mods-from-tar.json",
     "jar tf cli/build/distributions/craftless-*.zip | grep -q '/mods/craftless-driver-fabric.jar$'",
     "jar tf cli/build/distributions/craftless-*.zip | grep -q '/mods/fabric-1.20.6/craftless-driver-fabric.jar$'",
     "jar tf cli/build/distributions/craftless-*.zip | grep -q '/mods/fabric-1.21.6/runtime/baritone-api-fabric-1.15.0.jar$'",
     "jar tf cli/build/distributions/craftless-*.zip | grep -q '/mods/fabric-1.21.6/runtime/nether-pathfinder-1.4.1.jar$'",
-    "jar tf cli/build/distributions/craftless-*.zip | grep -q '/mods/fabric-26.2/craftless-driver-fabric-official.jar$'",
+    "jar tf cli/build/distributions/craftless-*.zip | grep -q '/mods/fabric-26.4/craftless-driver-fabric-official.jar$'",
     "jar tf cli/build/distributions/craftless-*.zip | grep -q '/driver-mods.json$'",
     "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q 'fabricApiVersion'",
     "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q 'javaMajorVersion'",
     "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q 'mappingsFingerprint'",
     "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q '\"minecraftVersion\": \"1.20.6\"'",
-    "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q '\"minecraftVersion\": \"26.2\"'",
+    "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q '\"minecraftVersion\": \"26.4\"'",
     "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q '\"javaMajorVersion\": 25'",
-    "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q 'craftless-fabric-official-26-2'",
+    "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q 'craftless-fabric-official-26-4'",
     "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q 'mods/fabric-1.20.6/craftless-driver-fabric.jar'",
     "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q 'runtimeMods'",
     "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q 'mods/fabric-1.21.6/runtime/baritone-api-fabric-1.15.0.jar'",
-    "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q 'mods/fabric-26.2/craftless-driver-fabric-official.jar'",
+    "unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q 'mods/fabric-26.4/craftless-driver-fabric-official.jar'",
     "! unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q 'artifactKey'",
     "! unzip -p cli/build/distributions/craftless-*.zip '*/driver-mods.json' | grep -q 'distributionPath'",
     "rm -rf build/docker/craftless",
@@ -204,16 +204,16 @@ run = [
     "test -f build/docker/craftless/mods/fabric-1.20.6/craftless-driver-fabric.jar",
     "test -f build/docker/craftless/mods/fabric-1.21.6/runtime/baritone-api-fabric-1.15.0.jar",
     "test -f build/docker/craftless/mods/fabric-1.21.6/runtime/nether-pathfinder-1.4.1.jar",
-    "test -f build/docker/craftless/mods/fabric-26.2/craftless-driver-fabric-official.jar",
+    "test -f build/docker/craftless/mods/fabric-26.4/craftless-driver-fabric-official.jar",
     "jar tf build/docker/craftless/mods/craftless-driver-fabric.jar | grep -q '^fabric.mod.json$'",
-    "jar tf build/docker/craftless/mods/fabric-26.2/craftless-driver-fabric-official.jar | grep -q '^fabric.mod.json$'",
+    "jar tf build/docker/craftless/mods/fabric-26.4/craftless-driver-fabric-official.jar | grep -q '^fabric.mod.json$'",
     "jar tf build/docker/craftless/mods/craftless-driver-fabric.jar | grep -q '^META-INF/jars/.\\+\\.jar$'",
-    "jar tf build/docker/craftless/mods/fabric-26.2/craftless-driver-fabric-official.jar | grep -q '^META-INF/jars/.\\+\\.jar$'",
+    "jar tf build/docker/craftless/mods/fabric-26.4/craftless-driver-fabric-official.jar | grep -q '^META-INF/jars/.\\+\\.jar$'",
     "jar tf build/docker/craftless/mods/craftless-driver-fabric.jar | grep -q '^META-INF/jars/kotlin-stdlib-'",
-    "jar tf build/docker/craftless/mods/fabric-26.2/craftless-driver-fabric-official.jar | grep -q '^META-INF/jars/kotlin-stdlib-'",
+    "jar tf build/docker/craftless/mods/fabric-26.4/craftless-driver-fabric-official.jar | grep -q '^META-INF/jars/kotlin-stdlib-'",
     "jar tf build/docker/craftless/mods/craftless-driver-fabric.jar | grep -q '^META-INF/jars/kotlinx-coroutines-core-jvm-'",
     "jar tf build/docker/craftless/mods/craftless-driver-fabric.jar | grep -q '^META-INF/jars/ktor-http-jvm-'",
-    "jar tf build/docker/craftless/mods/fabric-26.2/craftless-driver-fabric-official.jar | grep -q '^META-INF/jars/ktor-http-jvm-'",
+    "jar tf build/docker/craftless/mods/fabric-26.4/craftless-driver-fabric-official.jar | grep -q '^META-INF/jars/ktor-http-jvm-'",
 ]
 
 [tasks.packaged-latest-current-probe]

@@ -24,6 +24,10 @@ class LocalServerFixtureTest {
         assertTrue(Files.readString(layout.serverProperties).contains("server-port=25567"))
         assertTrue(Files.readString(layout.serverProperties).contains("difficulty=peaceful"))
         assertTrue(Files.readString(layout.serverProperties).contains("spawn-monsters=false"))
+        assertTrue(
+            Files.readString(layout.serverProperties).contains("white-list=false"),
+            "Minecraft 26.x defaults white-list to true and would kick every smoke client",
+        )
         assertTrue(Files.isDirectory(layout.logsDir))
         assertTrue(Files.isDirectory(layout.artifactsDir))
     }
@@ -119,6 +123,29 @@ class LocalServerFixtureTest {
                     to = LocalServerPosition(x = 0.0, y = 64.0, z = 1.25),
                 ),
                 LocalServerEvidence(type = LocalServerEvidenceType.PLAYER_DISCONNECTED, player = "Alice"),
+            ),
+            layout.readEvidence(),
+        )
+    }
+
+    @Test
+    fun `fixture imports minecraft 26 system chat evidence`() {
+        val root = Files.createTempDirectory("craftless-server-system-chat-evidence")
+        val layout = LocalServerFixture(root = root, port = 25567).prepare()
+
+        assertTrue(layout.recordEvidenceFromLogLine("[12:00:00] [Server thread/INFO]: System chat: Player1 joined the game"))
+        assertTrue(
+            layout.recordEvidenceFromLogLine(
+                "[12:00:01] [Server thread/INFO]: System chat: [Not Secure] <Player1> hello from 26",
+            ),
+        )
+        assertTrue(layout.recordEvidenceFromLogLine("[12:00:02] [Server thread/INFO]: System chat: Player1 left the game"))
+
+        assertEquals(
+            listOf(
+                LocalServerEvidence(type = LocalServerEvidenceType.PLAYER_JOINED, player = "Player1"),
+                LocalServerEvidence(type = LocalServerEvidenceType.CHAT, player = "Player1", message = "hello from 26"),
+                LocalServerEvidence(type = LocalServerEvidenceType.PLAYER_DISCONNECTED, player = "Player1"),
             ),
             layout.readEvidence(),
         )
