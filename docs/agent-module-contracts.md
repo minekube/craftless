@@ -69,6 +69,19 @@ requested. A client whose launched process exited on its own is `FAILED` with
 the failure surfaced, never `RUNNING`; only sessions that own the process may
 answer that liveness question.
 
+A windowless client needs a display strategy that the lane can actually render
+on. The daemon selects it per resolved Minecraft lane instead of using one
+global wrapper: lanes below `26` use `xvfb-run`, and `26+` lanes use a headless
+Wayland compositor wrapper because those clients render through renderpearl on
+SDL3 and find neither a Vulkan device nor a matching GLX visual under an X
+server. `CRAFTLESS_WESTON_WRAPPER` (or a `craftless-weston-windowless` on
+`PATH`) selects the compositor wrapper, `CRAFTLESS_WINDOWLESS_WRAPPER` still
+overrides both for every lane, and a `26+` lane with no compositor strategy
+fails closed with an actionable error instead of launching a client that is
+guaranteed to die. The shipped wrapper is `docker/craftless-weston-windowless`;
+`Dockerfile` installs `weston`, Mesa, and Wayland client libraries for it.
+Keep `xvfb-run` for older lanes: the older-lane probes depend on it.
+
 Verification: `mise exec -- gradle :daemon:test`.
 
 ## `protocol/`

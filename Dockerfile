@@ -11,19 +11,33 @@ RUN apt-get update \
         libcups2 \
         libdbus-1-3 \
         libdrm2 \
+        libegl1 \
         libgbm1 \
+        libgl1-mesa-dri \
+        libgles2 \
         libgtk-3-0 \
         libnss3 \
+        libwayland-client0 \
+        libwayland-cursor0 \
+        libwayland-egl1 \
         libx11-6 \
         libxcomposite1 \
         libxdamage1 \
         libxext6 \
         libxfixes3 \
+        libxkbcommon0 \
         libxrandr2 \
         libxtst6 \
+        weston \
         xauth \
         xvfb \
     && rm -rf /var/lib/apt/lists/*
+
+# Minecraft 26.x renders through renderpearl on SDL3 and cannot start on Xvfb
+# (no Vulkan device, no matching GLX visual). weston's headless backend plus
+# Mesa llvmpipe is the windowless display for those lanes; xvfb stays for older
+# ones. The daemon picks between them per lane, and this image ships both.
+ENV CRAFTLESS_WESTON_WRAPPER=/usr/local/bin/craftless-weston-windowless
 
 ENV CRAFTLESS_WORKSPACE=/var/lib/craftless
 ENV CRAFTLESS_PORT=8080
@@ -34,8 +48,9 @@ ENV CRAFTLESS_PORT=8080
 
 COPY build/docker/craftless/ /opt/craftless/
 COPY docker/entrypoint.sh /usr/local/bin/craftless-entrypoint
+COPY docker/craftless-weston-windowless /usr/local/bin/craftless-weston-windowless
 
-RUN chmod +x /usr/local/bin/craftless-entrypoint \
+RUN chmod +x /usr/local/bin/craftless-entrypoint /usr/local/bin/craftless-weston-windowless \
     && mkdir -p /var/lib/craftless
 
 VOLUME ["/var/lib/craftless"]

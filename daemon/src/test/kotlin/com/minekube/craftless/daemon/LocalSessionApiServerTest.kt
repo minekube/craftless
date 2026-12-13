@@ -2172,21 +2172,104 @@ class LocalSessionApiServerTest {
 
         assertEquals(
             listOf("xvfb-run", "-a", "--server-args=-screen 0 1280x720x24"),
-            defaultWindowlessCommandPrefix(mapOf("PATH" to bin.toString()), osName = "Linux"),
+            defaultWindowlessCommandPrefix("1.21.6", mapOf("PATH" to bin.toString()), osName = "Linux"),
         )
-        assertEquals(emptyList(), defaultWindowlessCommandPrefix(mapOf("PATH" to bin.toString()), osName = "Mac OS X"))
-        assertEquals(emptyList(), defaultWindowlessCommandPrefix(mapOf("PATH" to ""), osName = "Linux"))
+        assertEquals(
+            emptyList(),
+            defaultWindowlessCommandPrefix("1.21.6", mapOf("PATH" to bin.toString()), osName = "Mac OS X"),
+        )
+        assertEquals(emptyList(), defaultWindowlessCommandPrefix("1.21.6", mapOf("PATH" to ""), osName = "Linux"))
         assertEquals(
             listOf(wrapper.toString()),
             defaultWindowlessCommandPrefix(
+                "1.21.6",
                 mapOf("CRAFTLESS_WINDOWLESS_WRAPPER" to wrapper.toString()),
                 osName = "Mac OS X",
             ),
         )
         assertEquals(
             emptyList(),
-            defaultWindowlessCommandPrefix(mapOf("CRAFTLESS_WINDOWLESS_WRAPPER" to "none"), osName = "Linux"),
+            defaultWindowlessCommandPrefix(
+                "1.21.6",
+                mapOf("CRAFTLESS_WINDOWLESS_WRAPPER" to "none"),
+                osName = "Linux",
+            ),
         )
+    }
+
+    @Test
+    fun `default windowless wrapper hosts minecraft 26 on a weston compositor instead of xvfb`() {
+        val workspace = Files.createTempDirectory("craftless-default-weston-wrapper")
+        val displayTools = workspace.resolve("display-tools")
+        Files.createDirectories(displayTools)
+        listOf("xvfb-run", "weston", "craftless-weston-windowless").forEach { name ->
+            val command = displayTools.resolve(name)
+            Files.writeString(command, "#!/usr/bin/env sh\n")
+            command.toFile().setExecutable(true, true)
+        }
+        val xServerTools = workspace.resolve("x-server-tools")
+        Files.createDirectories(xServerTools)
+        Files.writeString(xServerTools.resolve("xvfb-run"), "#!/usr/bin/env sh\n")
+        xServerTools.resolve("xvfb-run").toFile().setExecutable(true, true)
+
+        val both = mapOf("PATH" to displayTools.toString())
+        val westonWrapper = displayTools.resolve("craftless-weston-windowless").toString()
+
+        // 26.x renders on SDL3 and cannot start on an X server, so it gets the
+        // compositor wrapper; older lanes keep exactly the xvfb invocation.
+        assertEquals(
+            listOf("craftless-weston-windowless"),
+            defaultWindowlessCommandPrefix("26.4", both, osName = "Linux"),
+        )
+        assertEquals(
+            listOf("craftless-weston-windowless"),
+            defaultWindowlessCommandPrefix("26.0", both, osName = "Linux"),
+        )
+        assertEquals(
+            listOf("xvfb-run", "-a", "--server-args=-screen 0 1280x720x24"),
+            defaultWindowlessCommandPrefix("1.21.6", both, osName = "Linux"),
+        )
+        // An explicit compositor wrapper is used verbatim.
+        assertEquals(
+            listOf(westonWrapper),
+            defaultWindowlessCommandPrefix(
+                "26.4",
+                both + ("CRAFTLESS_WESTON_WRAPPER" to westonWrapper),
+                osName = "Linux",
+            ),
+        )
+        // Disabling it fails closed: falling back to xvfb would launch a client
+        // that is guaranteed to die before it reaches play state.
+        assertEquals(
+            emptyList(),
+            defaultWindowlessCommandPrefix(
+                "26.4",
+                both + ("CRAFTLESS_WESTON_WRAPPER" to "none"),
+                osName = "Linux",
+            ),
+        )
+        assertEquals(
+            emptyList(),
+            defaultWindowlessCommandPrefix("26.4", mapOf("PATH" to xServerTools.toString()), osName = "Linux"),
+        )
+        // The blanket windowless override still applies to every lane.
+        assertEquals(
+            listOf("xvfb-run -a --server-args=-screen 0 1280x720x24"),
+            defaultWindowlessCommandPrefix(
+                "26.4",
+                both + ("CRAFTLESS_WINDOWLESS_WRAPPER" to "xvfb-run -a --server-args=-screen 0 1280x720x24"),
+                osName = "Linux",
+            ),
+        )
+    }
+
+    @Test
+    fun `minecraft major version ignores aliases and non numeric lanes`() {
+        assertEquals(26, minecraftMajorVersion("26.4"))
+        assertEquals(26, minecraftMajorVersion(" 26.4 "))
+        assertEquals(1, minecraftMajorVersion("1.21.6"))
+        assertEquals(0, minecraftMajorVersion("latest-release"))
+        assertEquals(0, minecraftMajorVersion(""))
     }
 
     @Test

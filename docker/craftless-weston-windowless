@@ -1,0 +1,102 @@
+#!/usr/bin/env sh
+# Run a Minecraft 26.x client on a headless Wayland compositor.
+#
+# Minecraft 26.x renders through renderpearl on SDL3, which cannot start on an
+# X server: its Vulkan backend finds no device and its OpenGL backend finds no
+# matching GLX visual, so the client dies before it can join anything. Xvfb is
+# therefore only a windowless strategy for older lanes. Weston's headless
+# backend plus Mesa's llvmpipe renderer gives the client a software-rendered
+# Wayland display instead.
+#
+# Usage (a drop-in windowless command prefix, like xvfb-run):
+#   craftless-weston-windowless <command> [args...]
+#
+# Craftless selects this wrapper for Minecraft 26.x lanes when it is on PATH
+# (or via CRAFTLESS_WESTON_WRAPPER) and keeps xvfb-run for older lanes.
+set -eu
+
+if [ "$#" -eq 0 ]; then
+  echo "craftless-weston-windowless: missing client command" >&2
+  exit 2
+fi
+
+if ! command -v weston >/dev/null 2>&1; then
+  echo "craftless-weston-windowless: weston is not installed; install it or set CRAFTLESS_WINDOWLESS_WRAPPER" >&2
+  exit 127
+fi
+
+# One compositor per client: concurrent clients must not share a display, and
+# the compositor lifetime is bound to the client it serves. A caller-provided
+# XDG_RUNTIME_DIR keeps its own lifetime and is never removed here.
+CREATED_RUNTIME_DIR=0
+if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+  XDG_RUNTIME_DIR="$(mktemp -d "${TMPDIR:-/tmp}/craftless-weston.XXXXXX")"
+  CREATED_RUNTIME_DIR=1
+  mkdir -p "$XDG_RUNTIME_DIR"
+  chmod 700 "$XDG_RUNTIME_DIR"
+fi
+export XDG_RUNTIME_DIR
+
+SOCKET="wayland-craftless-$$"
+WESTON_LOG="$XDG_RUNTIME_DIR/weston.log"
+
+weston \
+  --backend=headless-backend.so \
+  --socket="$SOCKET" \
+  --width=1280 --height=1024 \
+  --idle-time=0 \
+  >"$WESTON_LOG" 2>&1 &
+WESTON_PID=$!
+CLIENT_PID=""
+
+cleanup() {
+  if [ -n "$CLIENT_PID" ] && kill -0 "$CLIENT_PID" 2>/dev/null; then
+    kill -TERM "$CLIENT_PID" 2>/dev/null || true
+    wait "$CLIENT_PID" 2>/dev/null || true
+  fi
+  kill -TERM "$WESTON_PID" 2>/dev/null || true
+  wait "$WESTON_PID" 2>/dev/null || true
+  if [ "$CREATED_RUNTIME_DIR" = "1" ]; then
+    rm -rf "$XDG_RUNTIME_DIR"
+  fi
+}
+# A killed client (Craftless stops one by terminating this process) must take
+# the compositor with it instead of leaving a display nobody owns.
+trap 'cleanup; exit 143' INT TERM HUP
+trap cleanup EXIT
+
+attempt=0
+while [ ! -S "$XDG_RUNTIME_DIR/$SOCKET" ]; do
+  attempt=$((attempt + 1))
+  if ! kill -0 "$WESTON_PID" 2>/dev/null; then
+    echo "craftless-weston-windowless: weston exited before creating $SOCKET:" >&2
+    cat "$WESTON_LOG" >&2 || true
+    exit 1
+  fi
+  if [ "$attempt" -gt 300 ]; then
+    echo "craftless-weston-windowless: weston did not create $SOCKET within 30s:" >&2
+    cat "$WESTON_LOG" >&2 || true
+    exit 1
+  fi
+  sleep 0.1
+done
+
+# Software rendering keeps this working on hosts without a GPU, which is what a
+# headless CI runner and a container image are.
+SDL_VIDEODRIVER=wayland
+WAYLAND_DISPLAY="$SOCKET"
+LIBGL_ALWAYS_SOFTWARE=1
+GALLIUM_DRIVER=llvmpipe
+SDL_AUDIODRIVER=dummy
+export SDL_VIDEODRIVER WAYLAND_DISPLAY LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER SDL_AUDIODRIVER
+
+# Deliberately greppable: the probes assert that a 26.x lane really launched on
+# a headless compositor instead of silently falling back to an X server.
+echo "craftless windowless: weston headless compositor $SOCKET (SDL3 Wayland, llvmpipe)" >&2
+
+"$@" &
+CLIENT_PID=$!
+
+status=0
+wait "$CLIENT_PID" || status=$?
+exit "$status"

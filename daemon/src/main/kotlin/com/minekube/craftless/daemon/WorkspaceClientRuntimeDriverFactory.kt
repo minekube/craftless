@@ -470,8 +470,8 @@ interface ClientRuntimeLiveness {
 }
 
 class ProcessClientRuntimeLauncher(
-    environment: Map<String, String> = System.getenv(),
-    private val windowlessCommandPrefix: List<String> = defaultWindowlessCommandPrefix(environment),
+    private val environment: Map<String, String> = System.getenv(),
+    private val windowlessCommandPrefix: List<String>? = null,
 ) : ClientRuntimeLauncher {
     override fun launch(
         request: CreateClientRequest,
@@ -481,7 +481,8 @@ class ProcessClientRuntimeLauncher(
         attachEnvironment: ClientDriverAttachEnvironment?,
     ): ClientRuntimeLaunch {
         val command = launchCommand(request, prepared.launch, files, workspaceRoot)
-        val effectiveCommand = command.withPresentationWindow(request.presentation.window)
+        val prefix = windowlessCommandPrefix ?: defaultWindowlessCommandPrefix(prepared.minecraftVersion, environment)
+        val effectiveCommand = command.withPresentationWindow(request.presentation.window, prefix)
         materializeLaunchMods(prepared.launch, files, workspaceRoot)
         materializePresentationOptions(request, files, workspaceRoot)
         val logs = workspaceRoot.resolve(files.logs).normalize()
@@ -506,13 +507,18 @@ class ProcessClientRuntimeLauncher(
         )
     }
 
-    private fun List<String>.withPresentationWindow(window: ClientWindowMode): List<String> =
+    private fun List<String>.withPresentationWindow(
+        window: ClientWindowMode,
+        windowlessCommandPrefix: List<String>,
+    ): List<String> =
         when (window) {
             ClientWindowMode.VISIBLE -> this
             ClientWindowMode.NONE -> {
                 require(windowlessCommandPrefix.isNotEmpty()) {
                     "windowless presentation requires a windowless launcher strategy; " +
-                        "configure CRAFTLESS_WINDOWLESS_WRAPPER or create the client with presentation.window=VISIBLE"
+                        "configure CRAFTLESS_WINDOWLESS_WRAPPER or create the client with presentation.window=VISIBLE " +
+                        "(Minecraft 26.x lanes additionally need a headless Wayland compositor: install weston, or set " +
+                        "CRAFTLESS_WESTON_WRAPPER to a wrapper such as the shipped craftless-weston-windowless)"
                 }
                 windowlessCommandPrefix + this
             }
@@ -585,6 +591,7 @@ private fun CreateClientRequest.windowlessLoaderProperties(): List<String> =
     }
 
 internal fun defaultWindowlessCommandPrefix(
+    minecraftVersion: String,
     environment: Map<String, String>,
     osName: String = System.getProperty("os.name"),
 ): List<String> {
@@ -596,9 +603,48 @@ internal fun defaultWindowlessCommandPrefix(
             .orEmpty()
     }
     if (!osName.contains("linux", ignoreCase = true)) return emptyList()
+    // Minecraft 26.x cannot start on an X server at all, so an xvfb wrapper there
+    // only turns a clear "no display" failure into a client that dies later.
+    if (minecraftMajorVersion(minecraftVersion) >= WESTON_MINECRAFT_MAJOR) {
+        return westonWindowlessCommandPrefix(environment)
+    }
     if (!commandAvailable("xvfb-run", environment)) return emptyList()
     return listOf("xvfb-run", "-a", "--server-args=-screen 0 1280x720x24")
 }
+
+/**
+ * The windowless display strategy for Minecraft lanes that need a Wayland compositor.
+ *
+ * Returns an empty list when no strategy is available: the caller then refuses the
+ * windowless request instead of launching a client that is guaranteed to die.
+ */
+private fun westonWindowlessCommandPrefix(environment: Map<String, String>): List<String> {
+    environment[CRAFTLESS_WESTON_WRAPPER]
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
+        ?.let { configured ->
+            if (configured.equals("none", ignoreCase = true) || configured.equals("disabled", ignoreCase = true)) {
+                return emptyList()
+            }
+            return if (commandAvailable(configured, environment)) listOf(configured) else emptyList()
+        }
+    if (!commandAvailable("weston", environment)) return emptyList()
+    if (!commandAvailable(DEFAULT_WESTON_WRAPPER, environment)) return emptyList()
+    return listOf(DEFAULT_WESTON_WRAPPER)
+}
+
+/**
+ * The leading numeric component of a Minecraft version, or 0 when it has none.
+ *
+ * Craftless resolves version aliases (for example `latest-release`) before it launches a
+ * client, so the launched lane is always a concrete version here.
+ */
+internal fun minecraftMajorVersion(version: String): Int =
+    version
+        .trim()
+        .substringBefore('.')
+        .toIntOrNull()
+        ?: 0
 
 private fun commandAvailable(
     command: String,
@@ -856,5 +902,10 @@ const val CRAFTLESS_CLIENT_STARTUP_PROBE_MS: String = "CRAFTLESS_CLIENT_STARTUP_
 private const val CRAFTLESS_CLIENT_ID = "CRAFTLESS_CLIENT_ID"
 private const val CRAFTLESS_DAEMON_URL = "CRAFTLESS_DAEMON_URL"
 private const val CRAFTLESS_WINDOWLESS_WRAPPER = "CRAFTLESS_WINDOWLESS_WRAPPER"
+private const val CRAFTLESS_WESTON_WRAPPER = "CRAFTLESS_WESTON_WRAPPER"
+
+/** The first Minecraft major that renders on SDL3 and cannot start on an X server. */
+private const val WESTON_MINECRAFT_MAJOR = 26
+private const val DEFAULT_WESTON_WRAPPER = "craftless-weston-windowless"
 
 private val CLIENT_LAUNCH_VARIABLE_PATTERN = Regex("""\{\{([^}]+)}}""")

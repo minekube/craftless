@@ -46,8 +46,11 @@ state, and expose artifacts without extra setup.
 
 Create an API-first client. By default, Craftless derives an offline profile
 from `id`, requests a windowless Minecraft client, and mutes game audio. A
-windowless launch requires a real windowless strategy such as Linux `xvfb-run`
-or `CRAFTLESS_WINDOWLESS_WRAPPER`; use `presentation[window]=VISIBLE` when you
+windowless launch needs a display strategy the lane can render on: Linux
+`xvfb-run` for older lanes, and a headless Wayland compositor for Minecraft
+`26+` lanes (the shipped `docker/craftless-weston-windowless`, selected
+automatically when `weston` and the wrapper are available). Override both with
+`CRAFTLESS_WINDOWLESS_WRAPPER`, or use `presentation[window]=VISIBLE` when you
 want a local window:
 
 ```sh
@@ -385,8 +388,11 @@ proxy-driven row also needs `CRAFTLESS_DISABLE_SMOKE_PROVISIONING=1` and
 `CRAFTLESS_FABRIC_SMOKE_REQUIRE_EQUIP_ITEM=0`.
 
 Minecraft `26.x` clients render through renderpearl on SDL3, which finds neither a
-usable GLX visual nor a Vulkan device under `Xvfb`. Run those lanes on a headless
-Weston compositor instead:
+usable GLX visual nor a Vulkan device under `Xvfb`. The daemon therefore selects
+`docker/craftless-weston-windowless` for `26+` lanes (the Docker image installs
+`weston` and points `CRAFTLESS_WESTON_WRAPPER` at it) and keeps `xvfb-run` for
+older lanes. To run those lanes yourself, install `weston` and let the wrapper
+start one headless compositor per client; this is what it does:
 
 ```sh
 mkdir -p /tmp/xdg-craftless && chmod 700 /tmp/xdg-craftless

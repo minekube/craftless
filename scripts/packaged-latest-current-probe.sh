@@ -143,6 +143,24 @@ console.error(`timed out waiting for connected generated OpenAPI for ${clientId}
 process.exit(1);
 '
 
+# A configured compositor strategy must be the display the client actually got.
+# Minecraft 26.x cannot reach play state on an X server, so a client log without
+# the wrapper's compositor line would mean the lane silently fell back.
+if [ -n "${CRAFTLESS_WESTON_WRAPPER:-}" ]; then
+  strategy_evidence=""
+  for _ in $(seq 1 30); do
+    strategy_evidence="$(find "$WORKSPACE/instances" -name client.log -exec grep -h "weston headless compositor" {} + 2>/dev/null | head -n 1)"
+    if [ -n "$strategy_evidence" ]; then break; fi
+    sleep 1
+  done
+  printf '%s\n' "${strategy_evidence:-missing}" > "$ARTIFACTS_DIR/windowless-strategy-evidence.txt"
+  if [ -z "$strategy_evidence" ]; then
+    find "$WORKSPACE/instances" -name client.log -exec tail -n 60 {} + > "$ARTIFACTS_DIR/client-log-windowless.txt" 2>&1 || true
+    echo "packaged latest probe reached the client but never launched it on the configured weston compositor" >&2
+    exit 1
+  fi
+fi
+
 "$CRAFTLESS_BIN" api "/clients/$CLIENT_ID/openapi.json" --api "$API" > "$ARTIFACTS_DIR/client-openapi-cli.json"
 "$CRAFTLESS_BIN" api "/clients/$CLIENT_ID/actions" --api "$API" > "$ARTIFACTS_DIR/client-actions.json"
 "$CRAFTLESS_BIN" api "/clients/$CLIENT_ID/resources" --api "$API" > "$ARTIFACTS_DIR/client-resources.json"
