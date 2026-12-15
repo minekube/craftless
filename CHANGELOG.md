@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/minekube/craftless/compare/v0.3.7...v0.4.0) (2026-12-15)
+
+
+### Features
+
+* **official:** build the official Fabric lane for Minecraft 26.4 and smoke it for real ([#24](https://github.com/minekube/craftless/issues/24)) ([4d20f5d](https://github.com/minekube/craftless/commit/4d20f5daaa3b1e09654246c7d84212ea5998bb07))
+
+
+### Bug Fixes
+
+* **attach:** retry client registration race ([a0ae1e6](https://github.com/minekube/craftless/commit/a0ae1e6244177dfe8ec8abed1ebba81a7280b9e4))
+
 ## [0.3.7](https://github.com/minekube/craftless/compare/v0.3.6...v0.3.7) (2026-08-17)
 
 
